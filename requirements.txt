@@ -1,0 +1,12 @@
+numpy
+scipy
+matplotlib
+roboticstoolbox-python
+spatialmath-python
+sympy
+pyqt5
+pymoo
+pandas
+plotly
+joblib
+scikit-learn
