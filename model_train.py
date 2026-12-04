@@ -1,10 +1,11 @@
+import joblib
 from data_utils import sep_features_goal, read_dataset
 from data_split import create_cubes
-from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor, ExtraTreesRegressor
 from robot_utils import get_eff_pos
-from sklearn.model_selection import train_test_split, StratifiedKFold, cross_validate, GridSearchCV
 from sklearn import linear_model, svm
 from sklearn.pipeline import Pipeline
+from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor, ExtraTreesRegressor
+from sklearn.model_selection import train_test_split, StratifiedKFold, GridSearchCV
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error, mean_squared_error
 
@@ -18,16 +19,16 @@ df["cube_id"] = create_cubes(pos_exp, 10, K + 2)
 r_state = 10
 df_dev, df_test = train_test_split(
     df,
-    test_size=0.1,
+    test_size=0.2,
     stratify=df["cube_id"],
     random_state=r_state,
 )
 
-X_dev, y_dev = sep_features_goal(df_dev)
+X_dev_df, y_dev_df = sep_features_goal(df_dev)
 
 X_test, y_test = sep_features_goal(df_test)
-X_dev = X_dev.values
-y_dev = y_dev.values
+X_dev = X_dev_df.values
+y_dev = y_dev_df.values
 stratified_dev = df_dev["cube_id"].values
 
 skf = StratifiedKFold(n_splits=K, shuffle=True, random_state=r_state)
@@ -147,24 +148,29 @@ for model_item in models:
     print(f"best hyperparameters: {clf.best_params_}")
     best_configs.append({
         'name': model_item['name'],
+        'best_estimator': clf.best_estimator_,
         'best_score_cv': best_score, 
         'best_params': clf.best_params_,
-        'best_estimator': clf.best_estimator_
     })
 
+best_config = min(best_configs, key=lambda x: x['best_score_cv'])
+
+final_model = {
+    'model': best_config['best_estimator'],
+    'model_name': best_config['name'],
+    'best_params': best_config['best_params'],
+    'score_cv': best_config['best_score_cv'],
+    'feature_names': list(X_dev_df.columns)
+}
+
+print(f"best estimator score: {best_config['best_score_cv']:.4f}")
+print(f"best estimator config: {best_config['best_estimator']}")
+
+joblib.dump(final_model, "energy_predict_model.joblib", compress=3)
+
 for i in best_configs:
-    #print(f"{i['best_score_cv']}, {i['best_estimator']}")
-    #print(f"{i['best_estimator'].predict(X_test.values)}")
     y_pred = i['best_estimator'].predict(X_test.values)
     error = root_mean_squared_error(y_test, y_pred)
     print("-----------------------------------------------------")
     print(f"r2 score for {i['name']}: {i['best_estimator'].score(X_test.values, y_test.values):.4f}")
     print(f"test RMSE: {error:.4f}")
-
-"""
-r2 = results["test_r2"]
-rmse_val = -results["test_neg_root_mean_squared_error"]
-print(results.keys())
-print(f"RMSE validation (Spatial {K}-Fold): {rmse_val.mean():.4f} +- {rmse_val.std():.4f}")
-print(f"R2 validation (Spatial {K}-Fold): {r2.mean():.4f} +- {r2.std():.4f}")
-"""
