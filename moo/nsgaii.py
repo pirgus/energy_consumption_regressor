@@ -7,10 +7,13 @@ from .plot_solutions import plot_nsgaii_solutions
 import plotly.graph_objects as go
 from plot_exp_points import build_workspace_figure
 from robot_utils import get_eff_pos_from_servos
+from pathlib import Path
 
 from .problem_def import EnergyAwareIK
 
-regressor_obj = joblib.load("energy_predict_model.joblib")
+regressor_obj = joblib.load(
+    Path(__file__).with_name("energy_predict_model.joblib")
+)
 energy_regressor = regressor_obj['model']
 
 init_angles = [90.0, 150.0, 90.0, 90.0, 55.0]
