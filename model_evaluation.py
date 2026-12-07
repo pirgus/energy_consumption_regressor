@@ -2,7 +2,10 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
-from sklearn.model_selection import GridSearchCV, StratifiedKFold, GroupKFold
+from sklearn.model_selection import GridSearchCV, GroupKFold
+from itertools import combinations
+from scipy.stats import permutation_test
+from statsmodels.stats.multitest import multipletests
 
 from data_utils import sep_features_goal
 
@@ -147,3 +150,57 @@ def plot_residual(predictions, model_name):
     axes[1].set(ylabel="Ordered residual (J)")
     fig.suptitle(model_name)
     return fig
+
+
+def paired_model_tests(predictions, *, n_resamples=19_999, random_state=10):
+    if predictions[["cube_id", "row_id", "model"]].isna().any().any():
+        raise ValueError("There are missing cube ids, movements or models")
+
+    errors = predictions.pivot(
+        index=["cube_id", "row_id"],
+        columns="model",
+        values="residual_J",
+    )
+
+    if errors.shape[1] < 2 or not np.isfinite(errors.to_numpy()).all():
+        raise ValueError(
+            "provide at least two models with finite residuals for the same movements"
+        )
+
+    mse_by_cube = errors.pow(2).groupby(level="cube_id").mean()
+    if len(mse_by_cube) < 2:
+        raise ValueError("the comparison requires at least two cubes")
+
+    rng = np.random.default_rng(random_state)
+    rows = []
+
+    for model_a, model_b in combinations(mse_by_cube.columns, 2):
+        diff = (mse_by_cube[model_a] - mse_by_cube[model_b]).to_numpy()
+
+        test = permutation_test(
+            (diff,),
+            np.mean,
+            permutation_type="samples",
+            alternative="two-sided",
+            n_resamples=n_resamples,
+            batch=256,
+            random_state=rng,
+        )
+
+        rows.append({
+            "model_a": model_a,
+            "model_b": model_b,
+            "n_cubes": len(diff),
+            "mean_delta_mse_J2": diff.mean(),
+            "pct_cubes_a_better": 100 * (diff < 0).mean(),
+            "p_raw": test.pvalue,
+        })
+
+    results = pd.DataFrame(rows)
+    reject, p_holm, _, _ = multipletests(
+        results["p_raw"], alpha=0.05, method="holm"
+    )
+    results["p_holm"] = p_holm
+    results["significant_05"] = reject
+
+    return results.sort_values("p_holm", ignore_index=True)

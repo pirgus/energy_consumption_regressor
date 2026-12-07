@@ -1,4 +1,9 @@
-from model_evaluation import predict_out_of_fold, regression_metrics, plot_residual
+from model_evaluation import (
+        predict_out_of_fold, 
+        regression_metrics, 
+        plot_residual, 
+        paired_model_tests
+    )
 from chosen_model_train import models, load_split, train_final_model
 from pathlib import Path
 import pandas as pd
@@ -22,7 +27,14 @@ for config in models:
     fig = plot_residual(predictions, model_name=config["name"])
     fig.savefig("figs/" + config["name"] + "residuals.png", dpi=150)
 
+comparisons = paired_model_tests(predictions)
+gb_comparisons = comparisons[
+    comparisons["model_a"].eq("GradientBoosting") | comparisons["model_b"].eq("GradientBoosting")
+]
 
+print(comparisons.to_string(index=False))
+
+"""
 # train and test chosen model from previous results
 chosen_model = summary['model'].iloc[0]
 
@@ -37,3 +49,4 @@ final_model, test_metrics = train_final_model(
 
 print(final_model["best_params"])
 print(test_metrics)
+"""
