@@ -8,6 +8,7 @@ from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor, E
 from sklearn.model_selection import train_test_split, StratifiedKFold, GridSearchCV
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error, mean_squared_error
+from sklearn.tree import DecisionTreeRegressor
 
 FILENAME = "dataset_regressao_energia.csv"
 df = read_dataset(FILENAME)
@@ -45,20 +46,24 @@ svr_model = Pipeline([('scaler', StandardScaler()), ('model', svm.SVR())])
 gb_model = GradientBoostingRegressor(random_state=r_state)
 rf_model = RandomForestRegressor(random_state=r_state)
 et_model = ExtraTreesRegressor(random_state=r_state)
+dt_model = DecisionTreeRegressor(random_state=r_state)
 
 models = [
     # linear regression
     {
         'name': 'LinearRegression',
         'model': linearR_model,
-        'param_grid': {}
+        'param_grid': {
+            'model__fit_intercept': [True, False],
+            'model__positive': [True, False]
+        }
     },
     # lasso
     {
         'name': 'Lasso',
         'model': lasso_model,
         'param_grid': {
-            'model__alpha': [0.001, 0.01, 0.1, 1, 10],
+            'model__alpha': [ 0.001, 0.01, 0.1, 1, 10],
         }
     },
     # elastic net
@@ -103,6 +108,7 @@ models = [
         'param_grid': {
             'learning_rate': [0.01, 0.05, 0.1, 0.2],
             'n_estimators': [100, 200, 300, 400],
+            'subsample': [0.8, 1.0],
             'loss': ['squared_error', 'absolute_error', 'huber']
         }
     },
@@ -127,6 +133,15 @@ models = [
             'min_samples_leaf': [1, 2, 4],
             'max_features': ['sqrt', 0.5, 1.0]
         }
+    },
+    {
+        'name': 'DecisionTree',
+        'model': dt_model,
+        'param_grid': {
+            'max_depth': [None, 3, 5, 10],
+            'min_samples_split': [2, 5, 10],
+            'min_samples_leaf': [1, 2, 5]
+        }
     }
 ]
 
@@ -138,7 +153,7 @@ for model_item in models:
         model_item['model'],
         model_item['param_grid'],
         cv=spatial_folds,
-        scoring='neg_mean_squared_error',
+        scoring='neg_root_mean_squared_error',
         verbose=1, # prints progress
         n_jobs=-1 # uses all CPU cores available
     )

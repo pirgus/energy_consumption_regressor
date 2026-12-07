@@ -31,20 +31,24 @@ right_arm = rtb.DHRobot(
 )
 right_arm.base = sp.SE3(0, 0.25, 0) * sp.SE3.Rx(np.pi/2)
 
+def get_eff_pos_from_servos(q_servos):
+    q_servos = np.asarray(q_servos, dtype=float)
+    q_dh_real = q_servos[..., ::-1]
 
-def get_eff_pos(X):
+    q_virtual = translate_real_to_virtual(
+        q_dh_real, angles_min_r, angles_max_r, angles_min_v, angles_max_v
+    )
+    return np.asarray(right_arm.fkine(np.deg2rad(q_virtual)).t)
+
+def get_eff_pos(X, from_moo=False):
     # ==============================================================================
     # OBTENÇÃO DADOS EXPERIMENTAIS E FK
     # ==============================================================================
-    colunas_servos = [f"servo{i}_angulo_final" for i in range(5, 0, -1)]
-    q_real = X[colunas_servos].to_numpy()
-
-    # traducao dos angulos reais para correspondentes no amb virtual
-    q_virtual = angles_min_v + ((q_real - angles_min_r) / (angles_max_r - angles_min_r)) * (angles_max_v - angles_min_v)
-
-    T = right_arm.fkine(np.radians(q_virtual))
-    pos_exp = T.t
-    return pos_exp
+    if from_moo:
+        return get_eff_pos_from_servos(X)
+    
+    columns = [f"servo{i}_angulo_final" for i in range(1, 6)]
+    return get_eff_pos_from_servos(X[columns].to_numpy())
 
 def translate_real_to_virtual(q_r, min_r, max_r, min_v, max_v):
     q_r = np.asarray(q_r)

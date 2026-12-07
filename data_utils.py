@@ -1,10 +1,13 @@
 import pandas as pd
 
-def read_dataset(filename, remove_calibration = True):
+def read_dataset(filename, remove_calibration = True, features_goal = False):
     df = pd.read_csv(filename)
 
     if remove_calibration:
         df = df[df["tipo_teste_nome"] != "calibracao"].copy().reset_index(drop=True)
+
+    if(features_goal):
+        return sep_features_goal(df, False)
 
     return df
 
