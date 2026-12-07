@@ -1,4 +1,23 @@
-# Energy Prediction and Multiobjective Inverse Kinematics
+# Energy Prediction and Movement Multiobjective Optimization of a Humanoid Robotic Arm
+
+<p align="center"><strong>Powered by</strong></p>
+
+<p align="center">
+  <a href="https://github.com/petercorke/robotics-toolbox-python">
+    <img src="https://raw.githubusercontent.com/petercorke/robotics-toolbox-python/main/docs/figs/RobToolBox_RoundLogoB.png"
+         alt="Robotics Toolbox for Python" height="52">
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://scikit-learn.org/">
+    <img src="https://raw.githubusercontent.com/scikit-learn/scikit-learn/main/doc/logos/scikit-learn-logo-without-subtitle.svg"
+         alt="scikit-learn" height="52">
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://pymoo.org/">
+    <img src="https://raw.githubusercontent.com/anyoptimization/pymoo-data/main/logo.png"
+         alt="pymoo" height="52">
+  </a>
+</p>
 
 The project uses motion data from the InMoov arm to train a regressor that predicts energy consumption. NSGA-II (with MOPSO-CD coming soon) then uses this regressor to find final servo configurations that balance two goals: minimizing end-effector position error and predicted energy consumption.
 
