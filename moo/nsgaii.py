@@ -3,12 +3,12 @@ import numpy as np
 from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.optimize import minimize
 from pymoo.termination import get_termination
-from plot_solutions import plot_nsgaii_solutions
+from .plot_solutions import plot_nsgaii_solutions
 import plotly.graph_objects as go
 from plot_exp_points import build_workspace_figure
 from robot_utils import get_eff_pos_from_servos
 
-from problem_def import EnergyAwareIK
+from .problem_def import EnergyAwareIK
 
 regressor_obj = joblib.load("energy_predict_model.joblib")
 energy_regressor = regressor_obj['model']

@@ -4,7 +4,7 @@ from plotly.subplots import make_subplots
 from robot_utils import get_eff_pos, theor_space
 from pathlib import Path
 from data_utils import read_dataset
-DATASET_PATH = Path(__file__).with_name("dataset_regressao_energia.csv")
+DATASET_PATH = Path(__file__).resolve().parent.parent / "dataset_regressao_energia.csv"
 
 
 def plot_nsgaii_solutions(res, init_angles, goal_pos, n_teorico=10000, mostrar_teorico=True, mostrar_experimentos=True):
