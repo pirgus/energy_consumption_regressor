@@ -4,7 +4,7 @@ from scipy import stats
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 from sklearn.model_selection import GridSearchCV, GroupKFold
 from itertools import combinations
-from scipy.stats import permutation_test
+from scipy.stats import permutation_test, wilcoxon, friedmanchisquare
 from statsmodels.stats.multitest import multipletests
 
 from data_utils import sep_features_goal
@@ -151,6 +151,28 @@ def plot_residual(predictions, model_name):
     fig.suptitle(model_name)
     return fig
 
+def friedman_test(predictions):
+    residuals = predictions.pivot(
+        index=["cube_id", "row_id"],
+        columns="model",
+        values="residual_J",
+    )
+
+    if residuals.shape[1] < 3 or not np.isfinite(residuals.to_numpy()).all():
+        raise ValueError("Provide at least 3 models with finite residuals for the same movements")
+
+    mse_by_cube = residuals.pow(2).groupby(level="cube_id").mean()
+
+    result = friedmanchisquare(*mse_by_cube.to_numpy().T)
+
+    mean_ranks = (
+        mse_by_cube.rank(axis=1, ascending=True, method="average")
+        .mean(axis=0)
+        .sort_values()
+    )
+
+    return [mse_by_cube, result, mean_ranks]
+
 
 def paired_model_tests(predictions, *, n_resamples=19_999, random_state=10):
     if predictions[["cube_id", "row_id", "model"]].isna().any().any():
@@ -177,23 +199,26 @@ def paired_model_tests(predictions, *, n_resamples=19_999, random_state=10):
     for model_a, model_b in combinations(mse_by_cube.columns, 2):
         diff = (mse_by_cube[model_a] - mse_by_cube[model_b]).to_numpy()
 
-        test = permutation_test(
-            (diff,),
-            np.mean,
-            permutation_type="samples",
-            alternative="two-sided",
-            n_resamples=n_resamples,
-            batch=256,
-            random_state=rng,
-        )
+        if np.all(diff == 0):
+            statistic, p_value = 0.0, 1.0
+        else:
+            result = wilcoxon(
+                diff,
+                alternative="two-sided",
+                zero_method="wilcox",
+                method="auto"
+            )
+            statistic, p_value = result.statistic, result.pvalue
 
         rows.append({
             "model_a": model_a,
             "model_b": model_b,
             "n_cubes": len(diff),
             "mean_delta_mse_J2": diff.mean(),
+            "median_delta_mse_J2": np.median(diff),
             "pct_cubes_a_better": 100 * (diff < 0).mean(),
-            "p_raw": test.pvalue,
+            "p_raw": p_value,
+            "wilcoxon_W": statistic,
         })
 
     results = pd.DataFrame(rows)

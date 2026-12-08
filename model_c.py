@@ -2,7 +2,8 @@ from model_evaluation import (
         predict_out_of_fold, 
         regression_metrics, 
         plot_residual, 
-        paired_model_tests
+        paired_model_tests,
+        friedman_test
     )
 from chosen_model_train import models, load_split, train_final_model
 from pathlib import Path
@@ -27,12 +28,19 @@ for config in models:
     fig = plot_residual(predictions, model_name=config["name"])
     fig.savefig("figs/" + config["name"] + "residuals.png", dpi=150)
 
-comparisons = paired_model_tests(predictions)
-gb_comparisons = comparisons[
-    comparisons["model_a"].eq("GradientBoosting") | comparisons["model_b"].eq("GradientBoosting")
-]
+mse_by_cube, result, mean_ranks = friedman_test(predictions)
+print(f"Cubes: {len(mse_by_cube)}")
+print(f"Friedman X²({mse_by_cube.shape[1] - 1}) = {result.statistic:.4f}")
+print(f"global p-value = {result.pvalue:.6g}")
+if(result.pvalue < 0.05):
+    print("there is enough exploratory difference evidence regarding the performance of the models as a set")
+    comparisons = paired_model_tests(predictions)
+    gb_comparisons = comparisons[
+        comparisons["model_a"].eq("GradientBoosting") | comparisons["model_b"].eq("GradientBoosting")
+    ]
+    print(gb_comparisons.to_string(index=False))
+print(mean_ranks.rename("posto_medio").to_string())
 
-print(comparisons.to_string(index=False))
 
 """
 # train and test chosen model from previous results
